@@ -2,7 +2,7 @@
 # Atualização automática diária:
 #   1. snapshot do Timeshift antes de qualquer mudança
 #   2. instala só pacotes "seguros"
-#   3. pacotes sensíveis (kernel, firmware, GPU, boot, login) ficam retidos
+#   3. pacotes sensíveis (kernel, firmware, boot, driver de vídeo) ficam retidos
 #      e geram uma notificação no desktop para você instalar manualmente
 #      (a lista fica em /var/lib/auto-update/pending; o auto-update-notify dos
 #      dotfiles avisa de novo a cada login enquanto ela existir)
@@ -15,8 +15,9 @@ sudo -v
 sudo tee /usr/local/sbin/auto-update >/dev/null <<'EOF'
 #!/usr/bin/env bash
 set -uo pipefail
-# pacotes que nunca atualizam sozinhos
-SENSITIVE='^(linux-|grub|shim|mesa-|libgl1-mesa|libglx-mesa|libegl-mesa|libgbm|libdrm|xserver-xorg|initramfs-tools|lightdm|slick-greeter|systemd|libsystemd|libudev|udev|nvidia)'
+# pacotes que nunca atualizam sozinhos: só o que pode deixar o PC sem
+# ligar ou sem vídeo (kernel e firmware, boot, driver de vídeo e Xorg)
+SENSITIVE='^(linux-(image|headers|modules|generic|firmware|signed|hwe)|grub|shim|mesa-|libgl1-mesa|libglx-mesa|libegl-mesa|libgbm|libdrm|xserver-xorg-(core|video)|nvidia)'
 APT_OPTS=(-o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 export DEBIAN_FRONTEND=noninteractive
 PENDING=/var/lib/auto-update/pending
@@ -37,8 +38,11 @@ apt-get "${APT_OPTS[@]}" update -qq || { log "apt update falhou"; exit 1; }
 mapfile -t all < <(apt list --upgradable 2>/dev/null | awk -F/ 'NR>1 {print $1}' | sort -u)
 [ ${#all[@]} -gt 0 ] || { rm -f "$PENDING"; log "nada para atualizar"; exit 0; }
 
+# packages held on purpose (apt-mark hold) are neither installed nor reported
+mapfile -t held < <(apt-mark showhold)
 safe=(); sens=()
 for p in "${all[@]}"; do
+    printf '%s\n' "${held[@]}" | grep -qx "$p" && continue
     if [[ $p =~ $SENSITIVE ]]; then sens+=("$p"); else safe+=("$p"); fi
 done
 
@@ -53,7 +57,6 @@ if [ ${#safe[@]} -gt 0 ]; then
 
     # retém os sensíveis durante a atualização (inclusive como dependência);
     # holds que já existiam (ex.: linux-firmware-amd-graphics) não são tocados
-    mapfile -t held < <(apt-mark showhold)
     temp=()
     for p in "${sens[@]}"; do
         printf '%s\n' "${held[@]}" | grep -qx "$p" || temp+=("$p")
@@ -70,7 +73,7 @@ if [ ${#sens[@]} -gt 0 ]; then
     log "pendentes (manual): ${sens[*]}"
     printf '%s\n' "${sens[@]}" > "$PENDING"
     notify "Atualizações sensíveis pendentes" \
-        "${#sens[@]} pacotes (kernel, driver de vídeo ou sistema) esperam você."$'\n'"Faça um snapshot e instale pelo Update Manager."
+        "${#sens[@]} pacotes (kernel, boot ou driver de vídeo) esperam você."$'\n'"Faça um snapshot e instale pelo Update Manager."
 else
     rm -f "$PENDING"
 fi

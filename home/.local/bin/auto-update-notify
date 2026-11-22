@@ -4,9 +4,12 @@
 f=/var/lib/auto-update/pending
 [ -s "$f" ] || exit 0
 # skip the ones already installed by hand since the last run
+# and the ones held on purpose (apt-mark hold), which never get installed
+held=$(apt-mark showhold)
 up=$(apt list --upgradable 2>/dev/null | awk -F/ 'NR>1 {print $1}' | sort -u)
+[ -n "$held" ] && up=$(printf '%s\n' "$up" | grep -vxF "$held")
 n=$(printf '%s\n' "$up" | grep -cxF -f "$f")
 [ "$n" -gt 0 ] || exit 0
 notify-send -u critical -i software-update-urgent "Atualizações sensíveis pendentes" \
-    "$n pacotes (kernel, driver de vídeo ou sistema) esperam você.
+    "$n pacotes (kernel, boot ou driver de vídeo) esperam você.
 Faça um snapshot e instale pelo Update Manager."

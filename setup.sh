@@ -42,7 +42,7 @@ CATALOG=(
 "cli|Dev|Ferramentas de terminal|bat, eza, fd, fzf, ripgrep, zoxide, htop, yt-dlp|1|apt|bat eza fd-find fzf ripgrep zoxide htop yt-dlp xclip jq"
 "login|Sistema|Tela de login estilizada|roda login-screen.sh (mesmo fundo e tema do desktop)|1|fn|setup_login"
 "keyboard|Sistema|Teclado US Internacional no login|deixa o layout com acentos também na tela de login|1|fn|setup_keyboard"
-"autoupdate|Sistema|Atualização automática segura|todo dia: snapshot + só pacotes seguros; kernel e driver só avisam|1|fn|setup_autoupdate"
+"autoupdate|Sistema|Atualização automática segura|todo dia: snapshot + tudo, menos kernel, boot e driver de vídeo (esses só avisam)|1|fn|setup_autoupdate"
 "pciids|Sistema|Nomes de hardware atualizados|update-pciids, para o nome da GPU aparecer certo|0|fn|setup_pciids"
 )
 
