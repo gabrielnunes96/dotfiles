@@ -43,6 +43,7 @@ CATALOG=(
 "login|Sistema|Tela de login estilizada|roda login-screen.sh (mesmo fundo e tema do desktop)|1|fn|setup_login"
 "keyboard|Sistema|Teclado US Internacional no login|deixa o layout com acentos também na tela de login|1|fn|setup_keyboard"
 "autoupdate|Sistema|Atualização automática segura|todo dia: snapshot + tudo, menos kernel, boot e driver de vídeo (esses só avisam)|1|fn|setup_autoupdate"
+"webhid|Sistema|Configurar periféricos pelo navegador|libera teclado e mouse Attack Shark para os sites de configuração|1|fn|setup_webhid"
 "pciids|Sistema|Nomes de hardware atualizados|update-pciids, para o nome da GPU aparecer certo|0|fn|setup_pciids"
 )
 
@@ -108,6 +109,12 @@ check_keyboard() { grep -q '^XKBVARIANT="intl"' /etc/default/keyboard; }
 setup_keyboard() { run sudo sed -i 's/^XKBVARIANT=.*/XKBVARIANT="intl"/' /etc/default/keyboard; }
 check_autoupdate() { systemctl is-enabled auto-update.timer &>/dev/null; }
 setup_autoupdate() { run ./setup-auto-update.sh; }
+check_webhid() { cmp -s system/udev/70-perifericos-webhid.rules /etc/udev/rules.d/70-perifericos-webhid.rules; }
+setup_webhid() {
+    run sudo install -m 644 system/udev/70-perifericos-webhid.rules /etc/udev/rules.d/
+    run sudo udevadm control --reload-rules
+    run sudo udevadm trigger --subsystem-match=hidraw
+}
 check_pciids() { return 1; }
 setup_pciids() { run sudo update-pciids; }
 

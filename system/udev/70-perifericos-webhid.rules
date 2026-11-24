@@ -1,0 +1,6 @@
+# Lets the logged-in user open these devices from the browser (WebHID), so their
+# web configurators work without root. uaccess = only the user at the PC.
+# Attack Shark K86 keyboard (ROYUAN 3151:4015) - configurator at qmk.top
+KERNEL=="hidraw*", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="4015", TAG+="uaccess"
+# Attack Shark X6 mouse, 2.4G receiver (Beken 1d57:fa60)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa60", TAG+="uaccess"
