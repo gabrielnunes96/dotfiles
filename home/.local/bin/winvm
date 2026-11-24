@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Windows VM for hardware tools that only exist on Windows (mouse, keyboard,
+# mixer software). The device settings are saved on the device itself, so the
+# VM is only turned on to configure something and then shut down.
+#
+#   winvm criar <windows.iso>   create the VM and start the installer
+#   winvm                       turn it on and open its window
+#   winvm teclado | mouse       hand the device to Windows for up to 10 minutes
+#   winvm script [arquivo]      serve windows/*.ps1 to the VM for 15 minutes and
+#                               print the one line to run in its PowerShell
+#   winvm desligar              shut Windows down
+#   winvm status
+#
+# Runs as the user (qemu:///session), no root needed. While a device is in the
+# VM, Linux stops receiving it; it comes back when you click "Devolver agora",
+# after 10 minutes, or when the VM shuts down.
+set -euo pipefail
+
+CONN=qemu:///session
+VM=windows
+DIR=/dados/vms
+LEND_MINUTES=10
+# name -> vendor:product
+declare -A DEVICES=(
+    [teclado]=3151:4015   # Attack Shark K86 (ROYUAN)
+    [mouse]=1d57:fa60     # Attack Shark X6 receiver (Beken)
+)
+
+v() { virsh -q -c "$CONN" "$@"; }
+running() { [[ $(v domstate "$VM" 2>/dev/null) == running ]]; }
+exists() { v dominfo "$VM" &>/dev/null; }
+say() { notify-send -i computer "Windows (VM)" "$1" 2>/dev/null || true; echo "$1"; }
+
+open_window() {
+    pgrep -f "virt-viewer.*$VM" >/dev/null || setsid virt-viewer -c "$CONN" --wait "$VM" >/dev/null 2>&1 &
+}
+
+hostdev_xml() { # $1=vendor:product
+    printf "<hostdev mode='subsystem' type='usb' managed='yes'><source><vendor id='0x%s'/><product id='0x%s'/></source></hostdev>\n" "${1%:*}" "${1#*:}"
+}
+
+create() {
+    local iso=${1:?use: winvm criar caminho/do/windows.iso}
+    [[ -f $iso ]] || { echo "ISO não encontrada: $iso" >&2; exit 1; }
+    exists && { echo "a VM já existe; para recriar: virsh -c $CONN undefine --nvram --tpm $VM" >&2; exit 1; }
+    mkdir -p "$DIR"
+    local os=win11
+    virt-install --osinfo list 2>/dev/null | grep -qw "$os" || os=win10
+    virt-install --connect "$CONN" --name "$VM" \
+        --osinfo "$os" --boot uefi \
+        --tpm backend.type=emulator,backend.version=2.0,model=tpm-crb \
+        --memory 4096 --vcpus 4 --cpu host-passthrough \
+        --disk path="$DIR/$VM.qcow2",size=64,format=qcow2,bus=sata \
+        --cdrom "$iso" \
+        --network user,model=e1000e \
+        --graphics spice --video qxl --sound ich9 \
+        --noautoconsole
+    open_window
+    echo "instalador aberto na janela da VM; o disco cresce conforme o uso (~25 GB no fim)"
+}
+
+start() {
+    exists || { echo "a VM ainda não existe: winvm criar <windows.iso>" >&2; exit 1; }
+    running || v start "$VM" >/dev/null
+    open_window
+}
+
+lend() { # $1=device name
+    local id=${DEVICES[$1]:-}
+    [[ -n $id ]] || { echo "aparelho desconhecido: $1 (use: ${!DEVICES[*]})" >&2; exit 1; }
+    lsusb -d "$id" >/dev/null || { echo "$1 ($id) não está conectado" >&2; exit 1; }
+    start
+    # one device at a time, so Linux always keeps the other one
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/winvm-lend.lock"
+    flock -n 9 || { echo "já tem um aparelho no Windows; devolva ele antes" >&2; exit 1; }
+
+    local xml; xml=$(mktemp); hostdev_xml "$id" >"$xml"
+    give_back() {
+        running && v detach-device "$VM" "$xml" --live >/dev/null 2>&1 || true
+        rm -f "$xml"
+        say "$1 voltou para o Linux"
+    }
+    trap 'give_back "$1"' EXIT
+    v attach-device "$VM" "$xml" --live >/dev/null
+    say "$1 está no Windows por até $LEND_MINUTES minutos"
+    # clickable with whichever device stayed on Linux; returns on timeout too
+    zenity --info --title="Windows (VM)" --width=380 \
+        --text="O <b>$1</b> está no Windows.\n\nConfigure lá na janela da VM e clique abaixo quando terminar.\nVolta sozinho em $LEND_MINUTES minutos ou ao desligar a VM." \
+        --ok-label="Devolver agora" --timeout=$((LEND_MINUTES * 60)) 2>/dev/null || true
+}
+
+serve_script() { # $1 = script name inside the repo's windows/ folder
+    local repo; repo=$(dirname "$(readlink -f "$0")")/../../..
+    local dir; dir=$(readlink -f "$repo/windows")
+    local name=${1:-limpar-windows.ps1}
+    [[ -f $dir/$name ]] || { echo "não achei $dir/$name" >&2; exit 1; }
+    # QEMU user networking shows the host loopback to the VM as 10.0.2.2, so a
+    # server bound to 127.0.0.1 is reachable from Windows and from nothing else
+    echo "No Windows, abra o PowerShell como administrador e rode:"
+    echo
+    echo "    irm http://10.0.2.2:8765/$name | iex"
+    echo
+    echo "(servindo por 15 minutos; Ctrl+C para parar antes)"
+    timeout 15m python3 - "$dir" <<'PY' || true
+import http.server, sys, functools
+class H(http.server.SimpleHTTPRequestHandler):
+    def guess_type(self, path):
+        return "text/plain; charset=utf-8"
+    def log_message(self, fmt, *a):
+        print("  VM pediu:", self.path, flush=True)
+http.server.ThreadingHTTPServer(("127.0.0.1", 8765), functools.partial(H, directory=sys.argv[1])).serve_forever()
+PY
+}
+
+case ${1:-ligar} in
+    criar) shift; create "$@" ;;
+    ligar|start) start ;;
+    desligar|stop) running && v shutdown "$VM" >/dev/null && echo "desligando o Windows" || echo "já está desligada" ;;
+    status) exists && v domstate "$VM" || echo "não criada" ;;
+    teclado|mouse) lend "$1" ;;
+    script) shift; serve_script "$@" ;;
+    *) sed -n '2,17p' "$0"; exit 1 ;;
+esac

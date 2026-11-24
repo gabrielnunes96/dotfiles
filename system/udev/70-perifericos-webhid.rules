@@ -4,3 +4,8 @@
 KERNEL=="hidraw*", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="4015", TAG+="uaccess"
 # Attack Shark X6 mouse, 2.4G receiver (Beken 1d57:fa60)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa60", TAG+="uaccess"
+
+# Same devices at the USB level, so the Windows VM (winvm, running as the user)
+# can take them over while configuring them
+SUBSYSTEM=="usb", ATTR{idVendor}=="3151", ATTR{idProduct}=="4015", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1d57", ATTR{idProduct}=="fa60", TAG+="uaccess"

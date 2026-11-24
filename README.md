@@ -98,6 +98,28 @@ entrada (um microfone com saída de fone deixa de aparecer entre as saídas). Ao
 aplicar, grava regras do WirePlumber em `~/.config/wireplumber/main.lua.d/51-audio-devices.lua`
 e reinicia o WirePlumber. As escolhas ficam em `~/.config/audio-devices/devices.json`.
 
+### Máquina virtual Windows (programas de periféricos)
+
+Para programas que só existem no Windows (mouse X6, teclado K86, mesa de som). A
+configuração fica gravada no próprio aparelho, então a VM só é ligada para
+configurar e depois desligada. Roda como o usuário (`qemu:///session`), sem root.
+
+```bash
+winvm criar ~/Downloads/Win11.iso   # cria a VM e abre o instalador
+winvm                               # liga e abre a janela
+winvm mouse                         # passa o mouse para o Windows (ou: teclado)
+winvm script                        # serve windows/limpar-windows.ps1 para a VM
+winvm desligar
+```
+
+Só um aparelho vai para o Windows por vez; ele volta para o Linux ao clicar em
+"Devolver agora", depois de 10 minutos ou quando a VM desliga. Disco em
+`/dados/vms`. `winvm script` deixa um arquivo da pasta `windows/` disponível
+para a VM por 15 minutos (em 10.0.2.2, que só a VM enxerga) e mostra a linha para
+rodar no PowerShell como administrador; o `limpar-windows.ps1` tira os apps
+pré-instalados, anúncios, Copilot, widgets e telemetria. Precisa da opção "Máquina virtual Windows" e da regra de periféricos
+do `setup.sh`.
+
 ### Volume do microfone travado
 
 Apps de voz (Discord, navegadores, ToFalany e outros com WebRTC) baixam o volume do

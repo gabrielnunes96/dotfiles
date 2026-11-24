@@ -29,6 +29,7 @@ CATALOG=(
 "heroic|Jogos|Heroic|Epic, GOG e Amazon Games|0|fn|install_heroic"
 "protonup|Jogos|ProtonUp-Qt|instala GE-Proton e outras versões do Proton|0|flatpak|net.davidotek.pupgui2"
 "lact|Jogos|LACT|clocks, ventoinhas e energia da placa de vídeo|0|flatpak|io.github.ilya_zlobintsev.LACT"
+"winvm|Apps|Máquina virtual Windows|para programas de teclado, mouse e mesa que só existem no Windows (comando winvm)|0|apt|libvirt-daemon-system libvirt-clients virt-manager virtinst virt-viewer swtpm swtpm-tools ovmf qemu-system-x86"
 "wine|Jogos|Wine + Winetricks|rodar programas do Windows fora da Steam|0|apt|wine64 wine32:i386 winetricks"
 "chrome|Apps|Google Chrome|navegador|1|deb|https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"
 "vscode|Apps|VS Code|editor de código|1|deb|https://update.code.visualstudio.com/latest/linux-deb-x64/stable"
@@ -43,7 +44,7 @@ CATALOG=(
 "login|Sistema|Tela de login estilizada|roda login-screen.sh (mesmo fundo e tema do desktop)|1|fn|setup_login"
 "keyboard|Sistema|Teclado US Internacional no login|deixa o layout com acentos também na tela de login|1|fn|setup_keyboard"
 "autoupdate|Sistema|Atualização automática segura|todo dia: snapshot + tudo, menos kernel, boot e driver de vídeo (esses só avisam)|1|fn|setup_autoupdate"
-"webhid|Sistema|Configurar periféricos pelo navegador|libera teclado e mouse Attack Shark para os sites de configuração|1|fn|setup_webhid"
+"webhid|Sistema|Periféricos no navegador e na VM|libera teclado e mouse Attack Shark para os sites de configuração e para a VM|1|fn|setup_webhid"
 "pciids|Sistema|Nomes de hardware atualizados|update-pciids, para o nome da GPU aparecer certo|0|fn|setup_pciids"
 )
 
