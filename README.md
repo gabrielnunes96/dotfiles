@@ -98,6 +98,13 @@ entrada (um microfone com saída de fone deixa de aparecer entre as saídas). Ao
 aplicar, grava regras do WirePlumber em `~/.config/wireplumber/main.lua.d/51-audio-devices.lua`
 e reinicia o WirePlumber. As escolhas ficam em `~/.config/audio-devices/devices.json`.
 
+### Volume do microfone travado
+
+Apps de voz (Discord, navegadores, ToFalany e outros com WebRTC) baixam o volume do
+microfone sozinhos. `~/.config/pipewire/pipewire-pulse.conf.d/90-lock-mic-volume.conf`
+faz o PipeWire recusar mudanças de volume de entrada vindas desses apps; o applet de
+som, as configurações e o `pactl` continuam mudando normalmente.
+
 ## Pré-requisitos (manual, precisa de sudo)
 
 ```bash
