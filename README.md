@@ -107,8 +107,9 @@ configurar e depois desligada. Roda como o usuário (`qemu:///session`), sem roo
 ```bash
 winvm criar ~/Downloads/Win11.iso   # cria a VM e abre o instalador
 winvm                               # liga e abre a janela
-winvm mouse                         # passa o mouse para o Windows (ou: teclado)
+winvm mouse                         # passa o mouse para o Windows (ou: teclado, mesa)
 winvm script                        # serve windows/limpar-windows.ps1 para a VM
+winvm ps 'Get-Service spice*'       # roda PowerShell no Windows e mostra a saída
 winvm desligar
 ```
 
@@ -117,7 +118,12 @@ Só um aparelho vai para o Windows por vez; ele volta para o Linux ao clicar em
 `/dados/vms`. `winvm script` deixa um arquivo da pasta `windows/` disponível
 para a VM por 15 minutos (em 10.0.2.2, que só a VM enxerga) e mostra a linha para
 rodar no PowerShell como administrador; o `limpar-windows.ps1` tira os apps
-pré-instalados, anúncios, Copilot, widgets e telemetria. Precisa da opção "Máquina virtual Windows" e da regra de periféricos
+pré-instalados, anúncios, Copilot, widgets e telemetria. `winvm ps` roda um
+comando no Windows pelo guest agent do QEMU (como SYSTEM, sem abrir nada na VM);
+precisa do `virtio-win-guest-tools.exe` instalado no Windows, que também traz o
+agente do SPICE (copiar e colar entre Linux e VM). Se o pacote antigo
+"SPICE Guest Tools" também estiver instalado, desative o serviço `vdservice` dele:
+os dois agentes se derrubam e o copiar e colar para de funcionar. Precisa da opção "Máquina virtual Windows" e da regra de periféricos
 do `setup.sh`.
 
 ### Volume do microfone travado

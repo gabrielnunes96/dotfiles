@@ -5,9 +5,11 @@
 #
 #   winvm criar <windows.iso>   create the VM and start the installer
 #   winvm                       turn it on and open its window
-#   winvm teclado | mouse       hand the device to Windows for up to 10 minutes
+#   winvm teclado|mouse|mesa    hand the device to Windows for up to 10 minutes
 #   winvm script [arquivo]      serve windows/*.ps1 to the VM for 15 minutes and
 #                               print the one line to run in its PowerShell
+#   winvm ps '<comando>'        run PowerShell inside Windows (as SYSTEM, through
+#                               the guest agent) and print its output
 #   winvm desligar              shut Windows down
 #   winvm status
 #
@@ -24,6 +26,7 @@ LEND_MINUTES=10
 declare -A DEVICES=(
     [teclado]=3151:4015   # Attack Shark K86 (ROYUAN)
     [mouse]=1d57:fa60     # Attack Shark X6 receiver (Beken)
+    [mesa]=3142:0c33      # FIFINE AmpliGame KS5 mixer (fifine SC3)
 )
 
 v() { virsh -q -c "$CONN" "$@"; }
@@ -54,6 +57,7 @@ create() {
         --cdrom "$iso" \
         --network user,model=e1000e \
         --graphics spice --video qxl --sound ich9 \
+        --channel unix,target.type=virtio,name=org.qemu.guest_agent.0 \
         --noautoconsole
     open_window
     echo "instalador aberto na janela da VM; o disco cresce conforme o uso (~25 GB no fim)"
@@ -74,14 +78,18 @@ lend() { # $1=device name
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/winvm-lend.lock"
     flock -n 9 || { echo "já tem um aparelho no Windows; devolva ele antes" >&2; exit 1; }
 
-    local xml; xml=$(mktemp); hostdev_xml "$id" >"$xml"
+    # global, not local: the EXIT trap runs after this function has returned
+    xml=$(mktemp); hostdev_xml "$id" >"$xml"
     give_back() {
         running && v detach-device "$VM" "$xml" --live >/dev/null 2>&1 || true
         rm -f "$xml"
         say "$1 voltou para o Linux"
     }
     trap 'give_back "$1"' EXIT
-    v attach-device "$VM" "$xml" --live >/dev/null
+    # already there (a run that was killed before giving it back): just keep it
+    if ! v dumpxml "$VM" | grep -q "<vendor id='0x${id%:*}'/>"; then
+        v attach-device "$VM" "$xml" --live >/dev/null
+    fi
     say "$1 está no Windows por até $LEND_MINUTES minutos"
     # clickable with whichever device stayed on Linux; returns on timeout too
     zenity --info --title="Windows (VM)" --width=380 \
@@ -112,12 +120,42 @@ http.server.ThreadingHTTPServer(("127.0.0.1", 8765), functools.partial(H, direct
 PY
 }
 
+guest_ps() { # $1 = PowerShell command; runs as SYSTEM through qemu-guest-agent
+    local cmd=${1:?use: winvm ps '<comando PowerShell>'}
+    running || { echo "a VM está desligada" >&2; exit 1; }
+    v qemu-agent-command "$VM" '{"execute":"guest-ping"}' >/dev/null 2>&1 ||
+        { echo "o guest agent não responde (o Windows ainda está ligando?)" >&2; exit 1; }
+    # -EncodedCommand takes base64 UTF-16LE, so quotes and accents pass untouched
+    local b64 pid st
+    # errors are merged into the text output; piped PowerShell would send them as XML
+    b64=$(printf '$ProgressPreference="SilentlyContinue"; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $Error.Clear(); & { %s } 2>&1 | Out-String -Width 200; if ($Error.Count) { exit 1 }' "$cmd" |
+        iconv -t UTF-16LE | base64 -w0)
+    pid=$(v qemu-agent-command "$VM" "{\"execute\":\"guest-exec\",\"arguments\":{\"path\":\"powershell.exe\",\"arg\":[\"-NoProfile\",\"-NonInteractive\",\"-EncodedCommand\",\"$b64\"],\"capture-output\":true}}" |
+        python3 -c 'import json,sys; print(json.load(sys.stdin)["return"]["pid"])')
+    while :; do
+        st=$(v qemu-agent-command "$VM" "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}")
+        [[ $st == *'"exited":true'* ]] && break
+        sleep 0.3
+    done
+    python3 -c '
+import base64, json, sys
+r = json.loads(sys.argv[1])["return"]
+dec = lambda k: base64.b64decode(r.get(k, "")).decode("utf-8", "replace")
+out = dec("out-data").strip("\r\n")
+if out: print(out)
+err = dec("err-data")
+if not err.startswith("#< CLIXML"):
+    sys.stderr.write(err)
+sys.exit(r.get("exitcode", 0))' "$st"
+}
+
 case ${1:-ligar} in
     criar) shift; create "$@" ;;
     ligar|start) start ;;
     desligar|stop) running && v shutdown "$VM" >/dev/null && echo "desligando o Windows" || echo "já está desligada" ;;
     status) exists && v domstate "$VM" || echo "não criada" ;;
-    teclado|mouse) lend "$1" ;;
+    teclado|mouse|mesa) lend "$1" ;;
     script) shift; serve_script "$@" ;;
-    *) sed -n '2,17p' "$0"; exit 1 ;;
+    ps) shift; guest_ps "$*" ;;
+    *) sed -n '2,19p' "$0"; exit 1 ;;
 esac
