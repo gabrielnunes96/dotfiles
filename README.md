@@ -134,6 +134,17 @@ microfone sozinhos. `~/.config/pipewire/pipewire-pulse.conf.d/90-lock-mic-volume
 faz o PipeWire recusar mudanças de volume de entrada vindas desses apps; o applet de
 som, as configurações e o `pactl` continuam mudando normalmente.
 
+### Mesa de som FIFINE SC3
+
+A SC3 informa uma faixa de dB errada no volume de reprodução, e nos perfis
+analógico e digital o PipeWire zera o volume da placa: o fone na mesa fica mudo.
+`~/.config/wireplumber/main.lua.d/52-fifine-sc3-volume.lua` deixa a mesa só no perfil
+Pro Audio (volume da placa no máximo, volume do sistema por software) e mapeia os
+canais como estéreo, senão os navegadores não acham o microfone. Ela usa um conjunto
+de perfis vazio, `~/.config/alsa-card-profile/mixer/profile-sets/fifine-sc3-pro-only.conf`,
+para que o ícone de som não tenha como trocar a mesa para outro perfil. Se o som
+sumir mesmo assim, `som` põe tudo de volta.
+
 ## Pré-requisitos (manual, precisa de sudo)
 
 ```bash
