@@ -50,6 +50,7 @@ e as escolhas da janela de áudio.
 | `.local/bin/wallrotate` | Troca o wallpaper sozinho: `wallrotate on 15m`, `off`, `now` |
 | `.local/bin/plank-restart` | Reinicia as duas docks (**Super+Z**) quando o Plank vai para o canto |
 | `.local/bin/dns` | Troca rápida de DNS: `dns ls`, `dns use google`, `dns bench` |
+| `.local/bin/som` | Som sumiu: `som` devolve a mesa SC3 (perfil Pro Audio) e move os apps para ela; `som caixas`, `som status`, `som navegador` |
 | `.config/conky/start.sh` | Inicia os relógios e o now playing nos dois monitores |
 | `.config/conky/cava-bars.sh` + `.config/cava/conky` | Visualizador de áudio do now playing |
 | `.config/fastfetch/logo.txt` | Logo do fastfetch |
